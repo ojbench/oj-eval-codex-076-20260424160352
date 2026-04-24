@@ -1,0 +1,225 @@
+// Implementation for Problem 076 - Linklist without name
+// Header-only template providing MyList and required methods.
+
+#ifndef OJBENCH_076_MYLIST_CODE
+#define OJBENCH_076_MYLIST_CODE
+
+#include <cstddef>
+#include <utility>
+
+template<typename ValueType>
+class MyList
+{
+private:
+    struct Node {
+        ValueType value;
+        Node* prev;
+        Node* next;
+        Node(const ValueType& v): value(v), prev(nullptr), next(nullptr) {}
+    };
+
+    Node* head_ = nullptr;
+    Node* tail_ = nullptr;
+    int    size_ = 0;
+
+    Node* node_at(int index) const {
+        if (index < 0 || index >= size_) return nullptr;
+        // Walk from nearer side
+        if (index <= size_/2) {
+            Node* cur = head_;
+            for (int i = 0; i < index; ++i) cur = cur->next;
+            return cur;
+        } else {
+            Node* cur = tail_;
+            for (int i = size_ - 1; i > index; --i) cur = cur->prev;
+            return cur;
+        }
+    }
+
+    void unlink_node(Node* n) {
+        if (!n) return;
+        Node* p = n->prev;
+        Node* nx = n->next;
+        if (p) p->next = nx; else head_ = nx;
+        if (nx) nx->prev = p; else tail_ = p;
+        n->prev = n->next = nullptr;
+        --size_;
+    }
+
+    void delete_all() {
+        Node* cur = head_;
+        while (cur) {
+            Node* nx = cur->next;
+            delete cur;
+            cur = nx;
+        }
+        head_ = tail_ = nullptr;
+        size_ = 0;
+    }
+
+    void push_front_node(Node* n) {
+        if (!head_) {
+            head_ = tail_ = n;
+            n->prev = n->next = nullptr;
+        } else {
+            n->prev = nullptr;
+            n->next = head_;
+            head_->prev = n;
+            head_ = n;
+        }
+        ++size_;
+    }
+
+    void push_back_node(Node* n) {
+        if (!tail_) {
+            head_ = tail_ = n;
+            n->prev = n->next = nullptr;
+        } else {
+            n->prev = tail_;
+            n->next = nullptr;
+            tail_->next = n;
+            tail_ = n;
+        }
+        ++size_;
+    }
+
+public:
+    MyList() = default;
+
+    MyList(MyList &&obj) noexcept
+        : head_(obj.head_), tail_(obj.tail_), size_(obj.size_) {
+        obj.head_ = obj.tail_ = nullptr;
+        obj.size_ = 0;
+    }
+
+    MyList(const MyList &obj) {
+        // Deep copy
+        Node* cur = obj.head_;
+        while (cur) {
+            push_back(cur->value);
+            cur = cur->next;
+        }
+    }
+
+    ~MyList() {
+        delete_all();
+    }
+
+    void push_back(const ValueType &value) {
+        push_back_node(new Node(value));
+    }
+
+    void pop_back() {
+        if (!tail_) return;
+        Node* t = tail_;
+        unlink_node(t);
+        delete t;
+    }
+
+    void push_front(const ValueType &value) {
+        push_front_node(new Node(value));
+    }
+
+    void pop_front() {
+        if (!head_) return;
+        Node* h = head_;
+        unlink_node(h);
+        delete h;
+    }
+
+    ValueType &front() const {
+        // As per provided signature, method is const but returns non-const reference.
+        // Use const_cast to conform.
+        return const_cast<ValueType&>(head_->value);
+    }
+
+    ValueType &back() const {
+        return const_cast<ValueType&>(tail_->value);
+    }
+
+    void insert(int index,const ValueType &value) {
+        if (index <= 0) {
+            push_front(value);
+            return;
+        }
+        if (index >= size_) {
+            push_back(value);
+            return;
+        }
+        Node* pos = node_at(index);
+        Node* n = new Node(value);
+        // insert before pos
+        n->prev = pos->prev;
+        n->next = pos;
+        if (pos->prev) pos->prev->next = n; else head_ = n;
+        pos->prev = n;
+        ++size_;
+    }
+
+    void erase(int index) {
+        if (index < 0 || index >= size_) return;
+        Node* pos = node_at(index);
+        unlink_node(pos);
+        delete pos;
+    }
+
+    int size() const {
+        return size_;
+    }
+
+    bool empty() const {
+        return size_ == 0;
+    }
+
+    void clear() {
+        delete_all();
+    }
+
+    void link(const MyList &obj) {
+        // Append copies of obj's elements to this list.
+        Node* cur = obj.head_;
+        while (cur) {
+            push_back(cur->value);
+            cur = cur->next;
+        }
+    }
+
+    MyList cut(int index) {
+        MyList tail_part;
+        if (index <= 0) {
+            // Return entire list, leave this empty.
+            // Move all nodes by swapping internals (no copy).
+            tail_part.head_ = head_;
+            tail_part.tail_ = tail_;
+            tail_part.size_ = size_;
+            head_ = tail_ = nullptr;
+            size_ = 0;
+            return tail_part;
+        }
+        if (index >= size_) {
+            // Nothing to cut. Return empty.
+            return tail_part;
+        }
+        // Find split node at index.
+        Node* split = node_at(index);
+        // Left side: [head_, split->prev]
+        Node* left_tail = split->prev;
+        // Right side: [split, tail_] becomes tail_part.
+        tail_part.head_ = split;
+        tail_part.tail_ = tail_;
+        // Count sizes: tail size = size_ - index
+        tail_part.size_ = size_ - index;
+
+        // Detach
+        if (left_tail) left_tail->next = nullptr;
+        split->prev = nullptr;
+
+        // Update this list
+        tail_ = left_tail;
+        size_ = index;
+
+        return tail_part;
+    }
+};
+
+#endif // OJBENCH_076_MYLIST_CODE
